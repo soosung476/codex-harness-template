@@ -1,0 +1,11 @@
+{
+  "name": "codex-harness-template",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Two-track Codex CLI workflow with independent reviews and executable checks",
+  "type": "module",
+  "bin": { "codex-harness-template": "bin/install.mjs" },
+  "files": ["bin/install.mjs", ".codex/harness/*.mjs", ".codex/config.toml", "AGENTS.md", "templates/*.md", "templates/*.json", "README.md"],
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test", "dev": "node .codex/harness/dev.mjs" }
+}

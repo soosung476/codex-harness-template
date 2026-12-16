@@ -1,0 +1,5 @@
+{
+  "checks": [
+    { "id": "tests", "argv": ["node", "--test"] }
+  ]
+}
