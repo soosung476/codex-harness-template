@@ -63,3 +63,15 @@ test('missing AC proof of success blocks even without findings', () => {
   r.ac['AC-1'].status = 'NOT_MET'
   assert.equal(verdict(spec, [{ id: 'tests', exit_code: 0 }], r, [], 1).pass, false)
 })
+test('argv with NUL is an input error, minimal effort is accepted', () => {
+  assert.throws(() => parseConfig({ checks: [{ id: 'X', argv: ['node', 'a\0b'] }] }))
+  parseConfig({ checks: [{ id: 'X', argv: ['node'] }], roles: { reviewer: { effort: 'minimal' } } })
+})
+test('fixer can report an unaddressed finding honestly', () => {
+  const schema = schemaFor('fixer', spec, [{ id: 'R1-1' }])
+  validate(schema, {
+    status: 'BLOCKED',
+    summary: '환경 문제',
+    actions: { 'R1-1': { action: 'NOT_FIXED', detail: '재현 환경 없음' } },
+  })
+})

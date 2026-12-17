@@ -65,12 +65,12 @@ function main(args, out) {
     out.changed_files = before.paths
     if (writer.status === 'BLOCKED') return 'BLOCKED'
     if (!before.paths.length) throw new Error('구현 변경이 없어 검증을 중단했습니다.')
-    const checks = runChecks(config, base, before)
+    const entry = { round, checks: [] }
+    out.rounds.push(entry)
+    const checks = runChecks(config, base, before, entry.checks)
     if (checks.length !== out.check_ids.length || checks.some((c, i) => c.id !== out.check_ids[i])) {
       throw new Error('필수 검증 결과가 누락됐습니다.')
     }
-    const entry = { round, checks }
-    out.rounds.push(entry)
     const review = runRole(
       'reviewer',
       config,

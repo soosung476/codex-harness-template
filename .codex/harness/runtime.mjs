@@ -59,26 +59,37 @@ export function snapshot(base) {
   ]
     .filter(Boolean)
     .sort()
-  const hash = createHash('sha256')
+  const entries = {}
   for (const file of paths) {
     if (protectedPath.test(file) || sensitive.test(file))
       throw new Error('보호 경로나 민감 파일의 변경을 감지했습니다.')
     const stat = lstatSync(file, { throwIfNoEntry: false })
-    hash.update(JSON.stringify([file, stat?.mode, stat?.size]))
+    const hash = createHash('sha256')
+    hash.update(JSON.stringify([stat?.mode, stat?.size]))
     if (stat?.isSymbolicLink()) hash.update(readlinkSync(file))
     else if (stat?.isFile()) hash.update(readFileSync(file))
     else if (stat) throw new Error('일반 파일 이외의 변경은 수동 검토가 필요합니다.')
+    entries[file] = hash.digest('hex')
   }
-  return { paths, digest: hash.digest('hex') }
+  return { paths, entries }
 }
 
 export function assertUnchanged(base, before) {
-  if (snapshot(base).digest !== before.digest)
-    throw new Error('검증 또는 검수 도중 작업 트리가 바뀌었습니다.')
+  const now = snapshot(base)
+  const changed = [...new Set([...before.paths, ...now.paths])]
+    .filter((file) => before.entries[file] !== now.entries[file])
+    .sort()
+  if (changed.length) {
+    const shown = changed.slice(0, 10).join(', ') + (changed.length > 10 ? ` 외 ${changed.length - 10}개` : '')
+    throw new Error(
+      `검증 또는 검수 도중 작업 트리가 바뀌었습니다: ${shown}. 검증 명령이 만드는 파일은 .gitignore에 추가하세요.`,
+    )
+  }
 }
 
-export function runChecks(config, base, before) {
-  return config.checks.map(({ id, argv }) => {
+// Appends each finished result to `results` so completed checks survive an abort.
+export function runChecks(config, base, before, results = []) {
+  for (const { id, argv } of config.checks) {
     console.error(`[check] ${id}`)
     const start = Date.now()
     const result = spawnSync(argv[0], argv.slice(1), {
@@ -89,15 +100,16 @@ export function runChecks(config, base, before) {
       killSignal: 'SIGKILL',
     })
     if (result.error || result.status === null) throw new Error(`검증 ${id} 실행 불가 또는 시간 초과`)
+    results.push({ id, exit_code: result.status, elapsed_ms: Date.now() - start })
     assertUnchanged(base, before)
-    return { id, exit_code: result.status, elapsed_ms: Date.now() - start }
-  })
+  }
+  return results
 }
 
 const instructions = {
   developer: '스펙을 구현하고 동작별 회귀 테스트를 작성하라. AC별 증명 방법을 proofs에 작성한다.',
   fixer:
-    '실패한 검사와 미충족 AC, 열린 지적을 해결하고 회귀 테스트를 추가하라. 조치마다 FIXED 또는 재현 근거가 있는 DISPUTED를 보고하라.',
+    '실패한 검사와 미충족 AC, 열린 지적을 해결하고 회귀 테스트를 추가하라. 조치마다 FIXED, 재현 근거가 있는 DISPUTED, 또는 처리하지 못했다면 사유와 함께 NOT_FIXED를 보고하라.',
   reviewer:
     '읽기 전용 검수자다. git diff HEAD와 모든 미추적 변경 파일을 직접 읽어라. 실행기가 제공한 종료 코드와 코드, 테스트를 대조하라. 작성자 보고를 독립 검증하고 AC마다 위치와 근거를 적어라. 불확실하면 NOT_MET이다. 이전 지적 전부를 회귀까지 재판정하고 새 지적만 findings에 적어라. 오동작, 테스트 우회, 민감 정보 노출은 blocker, 경계값 오류, 테스트 누락, 범위 위반은 major, 나머지는 minor 또는 nit이다. 파일 변경이나 쓰기 명령은 금지한다.',
 }

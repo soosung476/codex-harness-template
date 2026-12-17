@@ -68,7 +68,7 @@ export function parseConfig(value) {
     )
     ids.add(id)
     requireInput(
-      Array.isArray(argv) && argv.length && argv.every(text),
+      Array.isArray(argv) && argv.length && argv.every((a) => text(a) && !a.includes('\0')),
       'argv는 실행 파일과 인수의 배열입니다.',
     )
   }
@@ -80,7 +80,7 @@ export function parseConfig(value) {
       '모델 이름을 확인하세요.',
     )
     requireInput(
-      options.effort === undefined || ['low', 'medium', 'high', 'xhigh'].includes(options.effort),
+      options.effort === undefined || ['minimal', 'low', 'medium', 'high', 'xhigh'].includes(options.effort),
       'effort를 확인하세요.',
     )
   }
@@ -110,7 +110,7 @@ export function schemaFor(role, spec, prior) {
       summary: str,
       ...(role === 'developer' ? { proofs: keyed(acIds, str) } : {}),
       ...(priorIds.length
-        ? { actions: keyed(priorIds, obj({ action: choice('FIXED', 'DISPUTED'), detail: str })) }
+        ? { actions: keyed(priorIds, obj({ action: choice('FIXED', 'DISPUTED', 'NOT_FIXED'), detail: str })) }
         : {}),
     })
   }
