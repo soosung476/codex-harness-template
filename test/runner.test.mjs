@@ -122,6 +122,8 @@ function fixture(t, mode) {
     'check.cjs',
     `
     console.log('internal-test-output')
+    const fs = require('node:fs')
+    if (fs.readFileSync('mode', 'utf8') === 'artifact') fs.writeFileSync('report.out', 'x')
     if (process.env.HARNESS_SENTINEL) process.exit(8)
     if (require('node:fs').readFileSync('value','utf8') !== '1') process.exit(7)
   `,
@@ -193,3 +195,17 @@ for (const [mode, status] of [
     assert.equal(r.pr_summary, undefined)
   })
 }
+test('check artifact aborts with its path and keeps finished results', (t) => {
+  const r = fixture(t, 'artifact').run()
+  assert.equal(r.status, 'ABORTED')
+  assert.match(r.reason, /report\.out/)
+  assert.deepEqual(
+    r.rounds[0].checks.map((c) => c.id),
+    ['test'],
+  )
+})
+test('installer accepts --dir=PATH', (t) => {
+  const p = project(t)
+  execFileSync(process.execPath, [install, `--dir=${p.path('.')}`], { stdio: 'pipe' })
+  assert(existsSync(p.path('AGENTS.md')))
+})

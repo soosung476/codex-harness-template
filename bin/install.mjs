@@ -33,14 +33,15 @@ const ignore = [
 
 function install(args) {
   if (args.includes('--help')) {
-    console.log('codex-harness-template [--dir PATH] [--update | --force] [--dry-run] [--no-gitignore]')
+    console.log('codex-harness-template [--dir PATH | --dir=PATH] [--update | --force] [--dry-run] [--no-gitignore]')
     return
   }
   let dir = process.cwd()
   const options = new Set()
   while (args.length) {
     const arg = args.shift()
-    if (arg === '--dir' && args[0] && !args[0].startsWith('-')) dir = args.shift()
+    if (arg.startsWith('--dir=') && arg.length > 6) dir = arg.slice(6)
+    else if (arg === '--dir' && args[0] && !args[0].startsWith('-')) dir = args.shift()
     else if (['--update', '--force', '--dry-run', '--no-gitignore'].includes(arg)) options.add(arg)
     else throw new Error('옵션 오류. --help로 사용법을 확인하세요.')
   }
@@ -91,7 +92,9 @@ function install(args) {
     }
   }
   console.log(
-    dry ? '미리보기 완료' : 'PROJECT.md와 verify.json을 채우고 보존된 기존 지침을 병합한 뒤 커밋하세요.',
+    dry
+      ? '미리보기 완료'
+      : 'PROJECT.md와 verify.json을 채우고 보존된 기존 지침을 병합한 뒤 커밋하세요. verify.json의 checks가 비어 있으면 dev 워크플로가 ERROR로 실행을 거부합니다.',
   )
 }
 
